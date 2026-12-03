@@ -11,10 +11,10 @@ All numbers are on the test split (147 emails, 73 spam) and come from
 | fastText + Logistic Regression | 0.932 | 0.932 | 0.932 | 5 | 5 |
 | Romanian BERT | 1.000 | 0.973 | 0.986 | 0 | 2 |
 
-One email moves F1 by about 1.4 points, so logistic regression, the SVM and
-BERT are tied here: they make the same two mistakes. BERT is also not fully
-reproducible on GPU; two runs with the same config gave 0.986 and 0.993 F1 on
-validation.
+One email moves spam F1 by about 0.7 points (recall by 1.4), so logistic
+regression, the SVM and BERT are tied here: they make the same two mistakes.
+BERT is also not fully reproducible on GPU; two runs with the same config gave
+0.986 and 0.993 F1 on validation.
 
 ## Emails every model gets wrong
 

@@ -15,12 +15,19 @@ from lime.lime_text import LimeTextExplainer
 
 from src.data.split import load_splits
 from src.models.bert import predict_spam_proba
-from src.models.evaluate import INK, INK_SECONDARY, style_axes
+from src.models.evaluate import INK_SECONDARY, add_title, save, style_axes
+from src.preprocessing.cleaning import EMAIL_TOKEN, MONEY_TOKEN, NUMBER_TOKEN, URL_TOKEN
 from src.utils.config import load_config
 
 # Diverging pair from the validated palette: red pushes towards spam, blue towards ham.
 SPAM_COLOR, HAM_COLOR = "#e34948", "#2a78d6"
 N_FEATURES = 8
+# Placeholder tokens shown as readable labels; the lemmatized text has them lowercased.
+PLACEHOLDERS = {
+    token.lower(): label
+    for token, label in {URL_TOKEN: "[link]", EMAIL_TOKEN: "[email]", MONEY_TOKEN: "[amount]",
+                         NUMBER_TOKEN: "[number]"}.items()
+}
 
 logger = logging.getLogger(__name__)
 
@@ -42,21 +49,24 @@ def explain(texts: list[str], predict_fn, num_samples: int, random_state: int) -
     ]
 
 
-def plot_explanation(panels: dict[str, list[tuple[str, float]]], title: str, path) -> None:
-    fig, axes = plt.subplots(1, len(panels), figsize=(5.2 * len(panels), 3.6))
-    for ax, (name, weights) in zip(axes, panels.items()):
+def plot_explanation(panels: dict[str, tuple[float, list[tuple[str, float]]]], title: str, subtitle: str,
+                     path) -> None:
+    """One panel per model: its P(spam) and the LIME weights of its most influential words."""
+    fig, axes = plt.subplots(1, len(panels), figsize=(5.4 * len(panels), 4.0))
+    for ax, (name, (probability, weights)) in zip(axes, panels.items()):
         weights = sorted(weights, key=lambda item: abs(item[1]))
-        words = [word for word, _ in weights]
+        words = [PLACEHOLDERS.get(word.lower(), word) for word, _ in weights]
         values = [value for _, value in weights]
-        ax.barh(words, values, color=[SPAM_COLOR if v > 0 else HAM_COLOR for v in values], height=0.6)
+        ax.barh(range(len(words)), values, color=[SPAM_COLOR if v > 0 else HAM_COLOR for v in values], height=0.6)
+        ax.set_yticks(range(len(words)), words)
         ax.axvline(0, color="#c3c2b7", linewidth=1)
-        ax.set_title(name, color=INK, fontsize=10, loc="left")
-        ax.set_xlabel("weight (> 0 pushes towards spam)", color=INK_SECONDARY, fontsize=9)
+        limit = max(abs(v) for v in values) * 1.15
+        ax.set_xlim(-limit, limit)
+        ax.set_title(f"{name}: P(spam) = {probability:.2f}", color=INK_SECONDARY, fontsize=10, loc="left")
+        ax.set_xlabel("LIME weight  (← towards ham | towards spam →)", color=INK_SECONDARY, fontsize=9)
         style_axes(ax)
-    fig.suptitle(title, color=INK, fontsize=11, x=0.01, ha="left")
-    fig.tight_layout()
-    fig.savefig(path, dpi=150, facecolor="#fcfcfb")
-    plt.close(fig)
+    add_title(fig, title, subtitle)
+    save(fig, path, top=0.78)
 
 
 def run_explanations(config: dict) -> pd.DataFrame:
@@ -80,13 +90,14 @@ def run_explanations(config: dict) -> pd.DataFrame:
     rows = []
     records = examples.to_dict("records")
     for i, (row, lr, bert) in enumerate(zip(records, lr_weights, bert_weights), start=1):
-        subject = row["text"].split("\n", 1)[0][:60]
-        title = (
-            f"{subject}  (true: {'spam' if row['label'] else 'ham'}; P(spam) "
-            f"LR {row['TF-IDF + Logistic Regression | score']:.2f}, BERT {row['Romanian BERT | score']:.2f})"
-        )
-        plot_explanation({"TF-IDF + Logistic Regression": lr, "Romanian BERT": bert}, title,
-                         paths["figures"] / f"lime_example_{i}.png")
+        subject = row["text"].split("\n", 1)[0].strip()
+        subject = subject if len(subject) <= 70 else subject[:67] + "..."
+        panels = {
+            "TF-IDF + logistic regression (lemmas)": (row["TF-IDF + Logistic Regression | score"], lr),
+            "Romanian BERT": (row["Romanian BERT | score"], bert),
+        }
+        subtitle = f"Actual label: {'spam' if row['label'] else 'ham'} ({row['category'].replace('_', ' ')})"
+        plot_explanation(panels, f"„{subject}”", subtitle, paths["figures"] / f"lime_example_{i}.png")
         for model, weights in (("logistic_regression", lr), ("bert", bert)):
             rows += [{"example": i, "file": row["file"], "label": row["label"], "model": model, "word": w, "weight": v}
                      for w, v in weights]

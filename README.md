@@ -32,7 +32,7 @@ Test split, 147 emails, 73 of them spam. Spam is the positive class; a false pos
 | fastText + logistic regression | 0.932 | 0.932 | 0.932 | 5 | 5 |
 | Romanian BERT | 1.000 | 0.973 | 0.986 | 0 | 2 |
 
-One email changes F1 by about 1.4 points, so logistic regression, the SVM and BERT are tied: they miss the same two spam emails, a polite KYC phishing message and an email whose only red flag is a `.pdf.exe` attachment. BERT runs on GPU are not fully deterministic; two runs with the same settings gave 0.986 and 0.993 validation F1.
+One email moves spam F1 by about 0.7 points (and recall by 1.4), so logistic regression, the SVM and BERT are tied: they miss the same two spam emails, a polite KYC phishing message and an email whose only red flag is a `.pdf.exe` attachment. BERT runs on GPU are not fully deterministic; two runs with the same settings gave 0.986 and 0.993 validation F1.
 
 Lemmas and stems give the same test F1 for logistic regression and the SVM (0.986). Naive Bayes is slightly better on lemmas (0.965 against 0.959).
 
@@ -85,6 +85,12 @@ python -m pytest tests
 
 On a local RTX 4060, BERT trains in under a minute. Without a GPU, use `notebooks/bert_colab.ipynb`, which clones the repository, rebuilds the split and runs the same training script.
 
+### On Colab
+
+[![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/CalinGraphics/spam-detection-ro/blob/main/notebooks/full_pipeline_colab.ipynb)
+
+`notebooks/full_pipeline_colab.ipynb` runs everything above on a Colab T4 GPU, with nothing installed locally. Select Runtime > Change runtime type > T4 GPU, then Runtime > Run all; a full run takes about 20 minutes. The notebook clears the committed results first, so every table and figure it shows comes from that run, and it stops at the first step that fails. It ends with a cell where any email can be checked against every model, the Streamlit demo opened through Colab, and a zip of the trained models and reports to download.
+
 ## Demo
 
 ```bash
@@ -99,7 +105,7 @@ Paste an email or load one of the two examples, pick a model and check it. The d
 app/            Streamlit demo
 config.yaml     paths and hyperparameters
 data/raw/       generated emails (versioned); other data folders are rebuilt by the scripts
-notebooks/      Colab notebook for BERT
+notebooks/      Colab notebooks: full pipeline, BERT only
 reports/        result tables, error analysis and figures
 src/data/       loading and splitting
 src/features/   TF-IDF, hand-crafted features, fastText vectors
